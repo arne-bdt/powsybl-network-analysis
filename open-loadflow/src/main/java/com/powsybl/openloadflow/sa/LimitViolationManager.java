@@ -23,6 +23,7 @@ import com.powsybl.security.*;
 import com.powsybl.security.limitscaling.LimitScaling;
 import org.apache.commons.lang3.function.TriFunction;
 import org.apache.commons.lang3.tuple.Pair;
+import org.apache.commons.lang3.tuple.Triple;
 
 import java.util.*;
 import java.util.function.Predicate;
@@ -41,7 +42,8 @@ public class LimitViolationManager {
 
     private SecurityAnalysisParameters.IncreasedViolationsParameters parameters;
 
-    private final Map<Pair<Object, String>, LimitViolation> violations = new LinkedHashMap<>(); // All limit violations indexed by network element and OperationalLimitsGroup (if it exists)
+    // All limit violations indexed by network element (and side and limit type for branches) and OperationalLimitsGroup
+    private final Map<Pair<Object, String>, LimitViolation> violations = new LinkedHashMap<>();
 
     public LimitViolationManager(LimitViolationManager reference, List<LimitScaling> limitScalings,
                                  SecurityAnalysisParameters.IncreasedViolationsParameters parameters) {
@@ -91,8 +93,12 @@ public class LimitViolationManager {
                 .forEach(this::detectVoltageAngleLimitViolations);
     }
 
-    private static Pair<String, ThreeSides> getSubjectIdSide(LimitViolation limitViolation) {
-        return Pair.of(limitViolation.getSubjectId(), limitViolation.getSide());
+    /**
+     * A limits group may contain limits of several types (current, active power, apparent power): their violations are
+     * independent, and a violation can only be compared with a reference violation of the same type.
+     */
+    private static Triple<String, ThreeSides, LimitViolationType> getSubjectIdSideType(LimitViolation limitViolation) {
+        return Triple.of(limitViolation.getSubjectId(), limitViolation.getSide(), limitViolation.getLimitType());
     }
 
     private void addLimitViolation(LimitViolation limitViolation, Pair<Object, String> key) {
@@ -107,7 +113,7 @@ public class LimitViolationManager {
     }
 
     private void addBranchLimitViolation(LimitViolation limitViolation) {
-        addLimitViolation(limitViolation, Pair.of(getSubjectIdSide(limitViolation), limitViolation.getOperationalLimitsGroupId()));
+        addLimitViolation(limitViolation, Pair.of(getSubjectIdSideType(limitViolation), limitViolation.getOperationalLimitsGroupId()));
     }
 
     private void addBusLimitViolation(LimitViolation limitViolation, LfBus bus) {
